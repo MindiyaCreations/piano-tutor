@@ -1,0 +1,10 @@
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+
+# Build artifacts (if firmware / app source is added later)
+build/
+.dart_tool/
+*.o
+*.elf
+*.bin
