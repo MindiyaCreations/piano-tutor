@@ -1,10 +1,26 @@
 # OS / editor cruft
 .DS_Store
 Thumbs.db
+.vscode/
 
-# Build artifacts (if firmware / app source is added later)
-build/
+# Secrets — never commit Firebase service-account keys
+**/firebase_config.json
+**/serviceAccount*.json
+**/google-services.json
+*.env
+
+# Python
+__pycache__/
+*.pyc
+converter/out/
+
+# PlatformIO / ESP32
+.pio/
+firmware/compile_commands.json
+
+# Flutter / Dart
 .dart_tool/
-*.o
-*.elf
-*.bin
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+*.iml

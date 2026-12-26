@@ -2,7 +2,7 @@
 
 > A modular LED guidance system that teaches you to play piano by lighting the keys to press — no sheet-music reading required. Detachable, magnetically-linked octave strips that adapt to any keyboard, driven by an ESP32 and a Flutter mobile app.
 
-![Role](https://img.shields.io/badge/Role-Team_Leader_%7C_Hardware_Design_%7C_ESP32_Firmware-8A2BE2)
+![Role](https://img.shields.io/badge/Role-Team_Leader_%7C_Hardware_Design_%7C_ESP32_Firmware_%7C_Comms_Protocol-8A2BE2)
 
 ![Team](https://img.shields.io/badge/Team-Circuit_Breakers_(3)-orange) ![Module](https://img.shields.io/badge/Module-EN1190_Engineering_Design_Project-lightgrey) ![University](https://img.shields.io/badge/University-Moratuwa-8A1538)
 
@@ -16,7 +16,7 @@
 
 Beginners quit piano because translating sheet music into finger movement in real time is mentally exhausting — attention is split between the page and the keys. Piano Tutor removes the notation barrier entirely: LED strips mount above the keys and **light each key as you need to press it**, while a mobile app controls songs, colours, tempo and a metronome. The strips are **modular** — one detachable unit per octave, magnetically linked — so the system fits any keyboard size, unlike fixed-length commercial products.
 
-As **team leader** I owned the hardware architecture (schematics and PCB layout) and the ESP32 firmware that drives the LEDs and talks to the app.
+As **team leader** I owned the hardware architecture (schematics and PCB layout), the ESP32 firmware that drives the LEDs, and the **communication protocol** that ties the mobile app, the ESP32 and the song format together.
 
 ## The problem
 
@@ -49,6 +49,21 @@ Three subsystems:
 Songs are stored and version-managed in Firebase Firestore:
 
 ![Firebase Firestore song database](images/firebase.png)
+
+## Communication protocol
+
+I designed the end-to-end protocol that lets the app, the ESP32 and the song data all agree on one format — a **BLE GATT service** plus a **compact binary song encoding** so whole songs fit in the ESP32's limited RAM.
+
+**BLE GATT service** — one service with four characteristics, each with a clear job:
+
+| Characteristic | Purpose |
+|---|---|
+| Song data | Streams the encoded song to the device in chunks |
+| Control | Playback commands — start/end upload, play, pause, resume, stop, and tempo (0.1× / 0.25× / 0.5× / 1×) |
+| Status | Device → app state: idle, receiving, ready, countdown, playing, paused |
+| Config | Strip layout (octave count / starting octave), colours and brightness |
+
+**Binary song format** — each note event is a frame of `[16-bit time-delta in ms]` followed by one byte per active key (`LED id = byte & 0x7F`, so several keys can light at once for chords), with a reserved rest code and an `0xFFFF 0xFF` end-of-song marker. A Python converter (see [`converter/`](converter)) turns MusicXML/MIDI into this format; the firmware's [`SongParser`](firmware/src/song_parser.h) decodes it frame-by-frame in real time.
 
 ## Features
 
@@ -96,3 +111,12 @@ The detachable octave strips and controller housing went from a hand sketch to a
 ## Future work
 
 Close the loop with **real-time played-note detection** (`flutter_piano_audio_detection`, a TensorFlow-Lite port of Google Magenta's Onsets-and-Frames) so the app transcribes what you actually play, compares it to what the LEDs expected, and scores accuracy — turning a visual guide into a self-paced practice trainer.
+
+## 📂 Repository contents
+
+- [`firmware/`](firmware) — **ESP32-S3** firmware (PlatformIO): BLE handler, LED controller and the binary [`SongParser`](firmware/src/song_parser.h)
+- [`app/`](app) — **Flutter** mobile app source (`lib/`): BLE service + protocol constants, Firebase integration, and the config/playback/song-list screens
+- [`converter/`](converter) — **Python** tool that converts MusicXML/MIDI into the compact binary song format, with sample scores
+- [`hardware/`](hardware) — **Altium Designer** source for the controller and LED-strip boards ([`altium/`](hardware/altium)), manufacturing **Gerbers** ([`gerbers/`](hardware/gerbers)) and PDF schematic/layout exports ([`pdf/`](hardware/pdf))
+
+> **Note:** the Firebase Admin service-account key (`converter/firebase_config.json`) is intentionally excluded — add your own to run the converter against a Firestore database.
